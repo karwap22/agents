@@ -1,0 +1,3 @@
+beautifulsoup4==4.15.0
+# Not installed in the local venvs, so left unpinned. Run `playwright install` after installing.
+playwright
