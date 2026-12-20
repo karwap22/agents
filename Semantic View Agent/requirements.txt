@@ -1,0 +1,8 @@
+openai==2.20.0
+python-dotenv==1.2.1
+fastapi==0.142.2
+uvicorn==0.54.0
+pydantic==2.12.5
+psycopg[binary]==3.3.6
+psycopg-pool==3.3.3
+redis==8.1.0

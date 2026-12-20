@@ -1,0 +1,4 @@
+# Optional: SQL checks and offline field retrieval used by the evaluators.
+-r requirements.txt
+sqlglot==28.10.1
+fastembed==0.9.1
