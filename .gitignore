@@ -2,4 +2,7 @@
 .venv
 venv
 __pycache__
-.jsonl
+*.jsonl
+.DS_Store
+dump.rdb
+evaluation-data/
