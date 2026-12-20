@@ -50,14 +50,15 @@ def run_agent_turn(messages, prompt):
         tools = TOOLS if is_enabled() else [tool for tool in TOOLS if tool["function"]["name"] != "trace_action"]
         response = chat_completion(messages, tools=tools, tool_choice="auto")
         message = response.choices[0].message
+        message_data = message.model_dump(exclude_none=True)
         trace("model_response_received", duration_ms=round((time.perf_counter() - started) * 1000), tool_calls=len(message.tool_calls or []))
         if not message.tool_calls:
             answer = message.content or ""
-            messages.append(message)
+            messages.append(message_data)
             messages = trim_history(messages)
             trace("agent_response_completed", length=len(answer))
             return answer, messages
-        messages.append(message)
+        messages.append(message_data)
         for tool_call in message.tool_calls:
             try:
                 arguments = json.loads(tool_call.function.arguments)
