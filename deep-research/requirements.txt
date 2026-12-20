@@ -1,0 +1,7 @@
+deepagents==0.7.0
+langchain==1.3.14
+langchain-google-genai==4.3.2
+tavily-python==0.7.26
+markdownify==1.2.3
+httpx==0.28.1
+python-dotenv==1.2.1
