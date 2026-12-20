@@ -1,0 +1,59 @@
+{
+  "crypto": {
+    "crypto_1": {
+      "cohort": "recency",
+      "global_latest": {"table": "marketdata", "value": "quote_depth_snapshot"},
+      "note": {
+        "scope": "Select one market snapshot globally. Use that same snapshot for the timestamp, exchange and spread inputs.",
+        "ordering": "The documented time of recording is marketdata.quote_depth_snapshot → metadata → timetrack. Compare it as a timestamp and prefer the greatest recorded time.",
+        "evidence": ["Public question", "crypto|marketdata|quote_depth_snapshot.fields_meaning.metadata.timetrack"]
+      }
+    },
+    "crypto_2": {
+      "cohort": "diagnostic",
+      "note": {
+        "scope": "Use at most one execution for each order. Tie executions to their original order using the documented order reference.",
+        "ordering": "expirespot is an expiry deadline for a fill or order slice. The execution record has no documented event timestamp. The generated execution ID, orderexecmark, is available as an insertion-order proxy if needed. Its chronological meaning is an assumption.",
+        "evidence": ["Public question", "crypto|orderexecutions|ordersmark", "crypto|orderexecutions|expirespot", "crypto|orderexecutions|orderexecmark"]
+      }
+    },
+    "crypto_5": {"cohort": "control", "note": null},
+    "crypto_10": {
+      "cohort": "recency",
+      "global_latest": {"table": "marketstats", "value": "mdlink", "order_by": ["marketstatsmark"], "unique_order": true},
+      "note": {
+        "scope": "Identify one market-stats record globally and use the snapshot linked to it for the order-book depth.",
+        "ordering": "The question explicitly defines latest by maximum market stats ID. The documented ID is marketstats.marketstatsmark, and marketstats.mdlink references the snapshot.",
+        "evidence": ["Public question", "crypto|marketstats|marketstatsmark", "crypto|marketstats|mdlink"]
+      }
+    },
+    "crypto_11": {
+      "cohort": "diagnostic",
+      "global_latest": {"table": "marketstats", "value": "volmeter", "clock_tables": ["marketdata"]},
+      "note": {
+        "scope": "Select one volatility observation globally and reuse it for each of the five positions. Choosing the positions and choosing the volatility observation are separate operations.",
+        "ordering": "marketstats.volmeter supplies the volatility observation. The record has a generated ID and a link to a market snapshot. The documentation describes the linked snapshot time but does not state that it is the time of the volatility reading, or guarantee the generated ID as chronological. Record which clock or proxy you use.",
+        "evidence": ["Public question", "crypto|marketstats|volmeter", "crypto|marketstats|marketstatsmark", "crypto|marketstats|mdlink", "crypto|marketdata|quote_depth_snapshot.fields_meaning.metadata.timetrack"]
+      }
+    }
+  },
+  "robot": {
+    "robot_1": {
+      "cohort": "recency",
+      "note": {
+        "scope": "Select one maintenance record per robot before evaluating the risk criteria on that record.",
+        "ordering": "maintenance_and_fault has no separate documented maintenance event timestamp. Its linked operation references robot_record, where rects records when that record was logged. Treat the linked log time as a proxy for the maintenance event time.",
+        "evidence": ["Public question", "robot|maintenance_and_fault|upkeepoperation", "robot|operation|operrecref", "robot|robot_record|rects"]
+      }
+    },
+    "robot_4": {"cohort": "control", "note": null},
+    "robot_7": {
+      "cohort": "recency",
+      "note": {
+        "scope": "Choose one operation per robot for the most recent cycle time. Keep the full operation set for the requested counts and averages.",
+        "ordering": "The documented operation link operrecref points to robot_record, whose rects field records when the associated record was logged. The cycle time value comes from the operation selected by this time.",
+        "evidence": ["Public question", "robot|operation|operrecref", "robot|operation|cycletimesecval", "robot|robot_record|rects"]
+      }
+    }
+  }
+}
