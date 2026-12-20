@@ -6,3 +6,7 @@ __pycache__
 .DS_Store
 dump.rdb
 evaluation-data/
+*.pyc
+Nvidia Agent/data/
+Logs/
+messages.txt
