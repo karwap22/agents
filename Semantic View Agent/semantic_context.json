@@ -1,0 +1,73 @@
+{
+  "tables": [
+    {
+      "table": "demo.customers",
+      "description": "Customer records with basic contact and registration information.",
+      "grain": "One row represents a unique customer identified by customer_id.",
+      "identifiers": [],
+      "dimensions": [
+        {
+          "column": "customer_id",
+          "meaning": "Unique customer identifier"
+        },
+        {
+          "column": "email",
+          "meaning": "Customer email address"
+        },
+        {
+          "column": "country",
+          "meaning": "Customer country (optional)"
+        },
+        {
+          "column": "created_at",
+          "meaning": "Timestamp when the customer record was created"
+        }
+      ],
+      "measures": [],
+      "time_dimensions": [
+        {
+          "column": "created_at",
+          "meaning": "Timestamp when the customer record was created"
+        }
+      ],
+      "relationships": [],
+      "confidence": "medium"
+    },
+    {
+      "table": "demo.orders",
+      "description": "Orders placed by customers with lifecycle status tracking.",
+      "grain": "One row represents a single order transaction.",
+      "identifiers": [],
+      "dimensions": [
+        {
+          "column": "customer_id",
+          "meaning": "Customer who placed the order"
+        },
+        {
+          "column": "status",
+          "meaning": "Order lifecycle status"
+        }
+      ],
+      "measures": [
+        {
+          "column": "subtotal",
+          "meaning": "Order value before discounts",
+          "default_aggregation": "sum"
+        },
+        {
+          "column": "discount",
+          "meaning": "Discount amount applied to the order",
+          "default_aggregation": "sum"
+        }
+      ],
+      "time_dimensions": [
+        {
+          "column": "created_at",
+          "meaning": "Timestamp when the order was created"
+        }
+      ],
+      "relationships": [],
+      "confidence": "medium"
+    }
+  ]
+}

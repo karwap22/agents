@@ -1,0 +1,60 @@
+{
+  "museum": [
+    {"id":"museum_cpi_by_dynasty", "oracle":"cpi", "decimal":4,
+     "question":"For each non-null dynasty, show the dynasty, count of defined Conservation Priority Index ratings, and average CPI rounded to four decimals. Exclude ratings with undefined CPI.",
+     "expected":"SELECT dynasty, COUNT(*), ROUND(AVG(cpi),4) FROM evidence WHERE dynasty IS NOT NULL AND cpi IS NOT NULL GROUP BY dynasty"},
+    {"id":"museum_highest_cpi", "oracle":"cpi", "decimal":4, "ordered":true,
+     "question":"Show the seven highest defined Conservation Priority Index ratings. Return rating ID, artifact ID, and CPI rounded to four decimals. Rank by unrounded CPI descending, then rating ID ascending.",
+     "expected":"SELECT rating_id, artifact_id, ROUND(cpi,4) FROM evidence WHERE cpi IS NOT NULL ORDER BY cpi DESC, rating_id ASC LIMIT 7"},
+    {"id":"museum_sesr_by_material", "oracle":"sesr", "decimal":4,
+     "question":"For each non-null showcase material, show the material, the count of defined Showcase Environmental Stability Rating readings, and their mean SESR rounded to four decimals. Exclude readings with undefined SESR.",
+     "expected":"SELECT material, COUNT(*), ROUND(AVG(sesr),4) FROM evidence WHERE material IS NOT NULL AND sesr IS NOT NULL GROUP BY material"},
+    {"id":"museum_lowest_sesr", "oracle":"sesr", "decimal":4, "ordered":true,
+     "question":"List the six lowest defined Showcase Environmental Stability Rating readings recorded on or after January 1, 2020. Return reading ID, showcase ID, and SESR rounded to four decimals. Sort by original SESR ascending, then reading ID ascending.",
+     "expected":"SELECT reading_id, showcase_id, ROUND(sesr,4) FROM evidence WHERE sesr IS NOT NULL AND recorded_at >= DATE '2020-01-01' ORDER BY sesr ASC, reading_id ASC LIMIT 6"}
+  ],
+  "crypto": [
+    {
+      "id": "fresh_whale_percent_by_side", "oracle": "whale", "decimal": 2,
+      "question": "For each trade side, show the side, the number of orders with a known Whale Order classification, and the percentage of those orders that qualify. Round the percentage to two decimals. Use the shared latest snapshot.",
+      "expected": "SELECT side, COUNT(*), ROUND(100.0 * COUNT(*) FILTER (WHERE is_whale) / COUNT(*), 2) FROM evidence WHERE is_whale IS NOT NULL GROUP BY side"
+    },
+    {
+      "id": "fresh_smallest_buy_whales", "oracle": "whale", "ordered": true,
+      "question": "Using the shared latest snapshot, list the four smallest Buy Whale Orders by order quantity, breaking ties by smaller order ID. Return order ID, order quantity and the best quote quantity used to classify it, in that order.",
+      "expected": "SELECT order_id, qty, quote_qty FROM evidence WHERE side = 'Buy' AND is_whale ORDER BY qty ASC, order_id ASC LIMIT 4"
+    },
+    {
+      "id": "fresh_scope_losses_rank", "oracle": "profit", "ordered": true, "decimal": 2,
+      "question": "Rank account scopes with a defined Profit Factor by their signed total negative realized PnL, most negative first, then by scope name alphabetically. Return scope, signed negative PnL and Profit Factor in that order, rounding both numbers to two decimals. Sort by the unrounded amount.",
+      "expected": "SELECT scope, ROUND(negative_pnl, 2), ROUND(pf, 2) FROM evidence WHERE pf IS NOT NULL ORDER BY negative_pnl ASC, scope ASC"
+    },
+    {
+      "id": "fresh_scope_pnl_sum", "oracle": "profit", "decimal": 2,
+      "question": "Among account scopes with a defined Profit Factor, how many scopes are there and what is their combined positive realized PnL? Return one row with scope count followed by the sum rounded to two decimals.",
+      "expected": "SELECT COUNT(*), ROUND(SUM(positive_pnl), 2) FROM evidence WHERE pf IS NOT NULL"
+    }
+  ],
+  "solar": [
+    {
+      "id": "fresh_max_ppr_by_type", "oracle": "ppr", "ordered": true, "decimal": 2,
+      "question": "For measurements recorded from January 1, 2023 onward, find the maximum defined Panel Performance Ratio for each non-null panel type. Return the four best types with their maximum rounded to two decimals. Sort by the unrounded maximum descending, then by type name alphabetically.",
+      "expected": "SELECT panel_type, ROUND(MAX(ppr), 2) FROM evidence WHERE recorded_at >= DATE '2023-01-01' AND panel_type IS NOT NULL AND ppr IS NOT NULL GROUP BY panel_type ORDER BY MAX(ppr) DESC, panel_type ASC LIMIT 4"
+    },
+    {
+      "id": "fresh_ppr_percent_by_type", "oracle": "ppr", "decimal": 2,
+      "question": "For each non-null panel type, report its name, the number of readings with a defined PPR, and the percentage of those readings where PPR is at least 100 percent. Include types where that percentage is zero and round the percentage to two decimals.",
+      "expected": "SELECT panel_type, COUNT(*), ROUND(100.0 * COUNT(*) FILTER (WHERE ppr >= 100) / COUNT(*), 2) FROM evidence WHERE panel_type IS NOT NULL AND ppr IS NOT NULL GROUP BY panel_type"
+    },
+    {
+      "id": "fresh_edi_by_manufacturer_band", "oracle": "edi", "decimal": 4,
+      "question": "For electrical readings with an Electrical Degradation Index strictly above zero and at most 0.15, show non-null manufacturer, number of qualifying readings, and average EDI rounded to four decimals. Give one row per manufacturer.",
+      "expected": "SELECT manufacturer, COUNT(*), ROUND(AVG(edi), 4) FROM evidence WHERE manufacturer IS NOT NULL AND edi > 0 AND edi <= 0.15 GROUP BY manufacturer"
+    },
+    {
+      "id": "fresh_lowest_edi", "oracle": "edi", "ordered": true, "decimal": 4,
+      "question": "Find the seven lowest defined EDI readings. Return reading ID, panel ID, and Electrical Degradation Index rounded to four decimals. Sort by the original value from lowest to highest, then the reading ID ascending.",
+      "expected": "SELECT reading_id, panel_id, ROUND(edi, 4) FROM evidence WHERE edi IS NOT NULL ORDER BY edi ASC, reading_id ASC LIMIT 7"
+    }
+  ]
+}

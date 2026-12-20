@@ -1,0 +1,85 @@
+{
+  "museum": [
+    {
+      "name": "Conservation Priority Index (CPI)",
+      "relation": "metric_conservation_priority", "key": "rating_id",
+      "grain": "One row per artifact rating with a matching artifact.",
+      "formula": "(Historical significance + research value + cultural score) × (10 − mapped conservation status) / 30. Status mapping is Excellent=1, Good=3, Fair=5, Poor=7, Critical=10.",
+      "bindings": "artifactratings.histsignrating, researchvalrating and cultscore; artifactscore.conservestatus.",
+      "joins_and_time": "Join artifactratings.artref to unique artifactscore.artregistry. Retain all rating records.",
+      "edge_policy": "Unknown status or any missing rating component yields NULL. Use numeric division.",
+      "evidence": ["Museum KB #0", "museum|ArtifactRatings|ArtRef", "museum|ArtifactsCore|ConserveStatus"],
+      "columns": {"rating_id": "Unique artifact rating ID", "artifact_id": "Artifact ID", "dynasty": "Historical dynasty", "status": "Conservation status", "cpi": "Conservation Priority Index"},
+      "sql": "SELECT r.ratingrecordregistry AS rating_id, a.artregistry AS artifact_id, a.artdynasty AS dynasty, a.conservestatus::text AS status, (r.histsignrating::numeric + r.researchvalrating + r.cultscore) * (10 - CASE a.conservestatus::text WHEN 'Excellent' THEN 1 WHEN 'Good' THEN 3 WHEN 'Fair' THEN 5 WHEN 'Poor' THEN 7 WHEN 'Critical' THEN 10 END) / 30 AS cpi FROM public.artifactratings r JOIN public.artifactscore a ON a.artregistry = r.artref"
+    },
+    {
+      "name": "Showcase Environmental Stability Rating (SESR)",
+      "relation": "metric_showcase_stability", "key": "reading_id",
+      "grain": "One row per environmental reading with a matching showcase.",
+      "formula": "10 − (temperature variation over 24 hours + humidity variation over 24 hours / 5 + leak rate) / 3.",
+      "bindings": "environmentalreadingscore.tempvar24h, humvar24h and readtimestamp; showcases.leakrate.",
+      "joins_and_time": "Join environmentalreadingscore.showcaseref to unique showcases.showcasereg. Retain all matched readings.",
+      "edge_policy": "Any missing formula component yields NULL. Compute using numeric casts.",
+      "evidence": ["Museum KB #5", "museum|EnvironmentalReadingsCore|ShowcaseRef", "museum|Showcases|LeakRate"],
+      "columns": {"reading_id": "Unique environmental reading ID", "showcase_id": "Showcase ID", "material": "Showcase material", "recorded_at": "Environmental reading timestamp", "sesr": "Showcase Environmental Stability Rating"},
+      "sql": "SELECT e.envreadregistry AS reading_id, s.showcasereg AS showcase_id, s.showcasematerial AS material, e.readtimestamp AS recorded_at, 10 - (e.tempvar24h::numeric + e.humvar24h::numeric / 5 + s.leakrate::numeric) / 3 AS sesr FROM public.environmentalreadingscore e JOIN public.showcases s ON s.showcasereg = e.showcaseref"
+    }
+  ],
+  "crypto": [
+    {
+      "name": "Whale Order",
+      "relation": "metric_whale_orders",
+      "key": "order_id",
+      "grain": "One row per order, against one shared snapshot.",
+      "formula": "Order quantity strictly greater than 10% of the available quantity at the selected best quote. Compare buys to askunits and sells to bidunits under the explicit pilot convention. Never add the two quote sizes.",
+      "bindings": "orders.orderspivot, dealedge and dealcount; marketstats.marketstatsmark and mdlink; marketdata.quote_depth_snapshot → depth → askunits/bidunits.",
+      "joins_and_time": "Use the single marketstats row with the greatest marketstatsmark, then join marketdata.marketdatanode to its mdlink. Use this same snapshot as the reference for all orders, as specified by the pilot questions.",
+      "uncertainty": "The public KB does not define a canonical clock or explicitly bind sides to quote sizes. The pilot questions supply both conventions.",
+      "edge_policy": "Unknown side or missing quote quantity yields NULL for the flag.",
+      "evidence": ["Crypto KB #10", "crypto|orders|dealedge", "crypto|orders|dealcount", "crypto|marketstats|marketstatsmark", "crypto|marketstats|mdlink", "crypto|marketdata|quote_depth_snapshot"],
+      "columns": {"order_id": "Order pivot ID", "side": "Buy or Sell", "order_quantity": "Order quantity", "snapshot_id": "Market stats ID", "best_quote_quantity": "Available quantity on the selected side", "is_whale": "Whether order quantity exceeds 10% of one best quote"},
+      "sql": "SELECT o.orderspivot AS order_id, o.dealedge::text AS side, o.dealcount AS order_quantity, s.marketstatsmark AS snapshot_id, q.best_quote_quantity, o.dealcount > q.best_quote_quantity * 0.10 AS is_whale FROM public.orders o CROSS JOIN (SELECT marketstatsmark, mdlink FROM public.marketstats ORDER BY marketstatsmark DESC LIMIT 1) s JOIN public.marketdata m ON m.marketdatanode = s.mdlink CROSS JOIN LATERAL (SELECT CASE o.dealedge::text WHEN 'Buy' THEN (m.quote_depth_snapshot->'depth'->>'askunits')::numeric WHEN 'Sell' THEN (m.quote_depth_snapshot->'depth'->>'bidunits')::numeric END AS best_quote_quantity) q"
+    },
+    {
+      "name": "Profit Factor",
+      "relation": "metric_profit_factor_by_scope",
+      "key": "account_scope",
+      "grain": "One row per non-null account scope.",
+      "formula": "Sum strictly positive realized PnL and divide by the absolute sum of strictly negative realized PnL. Aggregate the inputs by account scope before dividing.",
+      "bindings": "users.acctscope identifies the account scope; accountbalances.realline supplies realized PnL.",
+      "joins_and_time": "Join accountbalances.usertag to the unique users.userstamp and group by users.acctscope. There is no time filter.",
+      "edge_policy": "A missing positive or negative sum is zero. Profit Factor is NULL when the negative sum is zero. Compute on numeric values, then round only if requested.",
+      "evidence": ["Crypto KB #34", "crypto|accountbalances|usertag", "crypto|accountbalances|realline", "crypto|users|acctscope", "crypto|users|userstamp"],
+      "columns": {"account_scope": "Account scope such as Spot or Margin", "positive_pnl": "Total positive realized PnL", "negative_pnl": "Signed total negative realized PnL", "profit_factor": "Positive PnL divided by absolute negative PnL"},
+      "sql": "SELECT account_scope, positive_pnl, negative_pnl, positive_pnl / NULLIF(ABS(negative_pnl), 0) AS profit_factor FROM (SELECT u.acctscope::text AS account_scope, COALESCE(SUM(a.realline::numeric) FILTER (WHERE a.realline > 0), 0) AS positive_pnl, COALESCE(SUM(a.realline::numeric) FILTER (WHERE a.realline < 0), 0) AS negative_pnl FROM public.accountbalances a JOIN public.users u ON u.userstamp = a.usertag WHERE u.acctscope IS NOT NULL GROUP BY u.acctscope) per_scope"
+    }
+  ],
+  "solar": [
+    {
+      "name": "Panel Performance Ratio (PPR)",
+      "relation": "metric_panel_performance",
+      "key": "reading_id",
+      "grain": "One row per performance reading with a matching panel.",
+      "formula": "100 × measured power in watts divided by that panel's rated power in watts. Compute per reading before any requested averaging.",
+      "bindings": "performance.measpoww is measured power; panel.powratew is rated power. performance.perfmoment is recording time.",
+      "joins_and_time": "Join performance.solmodref to the unique panel.panemark. Keep all matched readings unless the question asks for a time filter.",
+      "edge_policy": "A zero or missing rated power or missing measured power yields NULL.",
+      "evidence": ["Solar KB #0", "solar|performance|solmodref", "solar|performance|measpoww", "solar|performance|perfmoment", "solar|panel|powratew"],
+      "columns": {"reading_id": "Performance record ID", "panel_id": "Panel ID", "manufacturer": "Panel manufacturer", "panel_type": "Panel type", "rated_power_w": "Rated panel power in watts", "recorded_at": "Performance recording time", "ppr_pct": "Panel Performance Ratio as a percentage"},
+      "sql": "SELECT r.perfregistry AS reading_id, p.panemark AS panel_id, p.panemfr AS manufacturer, p.panetype AS panel_type, p.powratew AS rated_power_w, r.perfmoment AS recorded_at, 100 * r.measpoww / NULLIF(p.powratew, 0) AS ppr_pct FROM public.performance r JOIN public.panel p ON p.panemark = r.solmodref"
+    },
+    {
+      "name": "Electrical Degradation Index (EDI)",
+      "relation": "metric_electrical_degradation",
+      "key": "reading_id",
+      "grain": "One row per electrical reading with a matching panel.",
+      "formula": "Sum the three fractional declines from initial fill factor, initial open-circuit voltage, and initial short-circuit current. Each decline is (initial − current) / initial. EDI is a fraction sum with no multiplication by 100.",
+      "bindings": "electrical.ffactorinit and ffactorcurr; electrical.vocinitv and voccurrv; electrical.iscinita and isccurra.",
+      "joins_and_time": "Join electrical.engyunitref to the unique panel.panemark. Retain all matched readings and apply any requested limits after calculating EDI.",
+      "edge_policy": "If any term is undefined because of a zero or missing initial value or missing current value, EDI is NULL.",
+      "evidence": ["Solar KB #38", "solar|electrical|engyunitref", "solar|electrical|ffactorinit", "solar|electrical|ffactorcurr", "solar|electrical|vocinitv", "solar|electrical|voccurrv", "solar|electrical|iscinita", "solar|electrical|isccurra"],
+      "columns": {"reading_id": "Electrical record ID", "panel_id": "Panel ID", "manufacturer": "Panel manufacturer", "panel_type": "Panel type", "edi": "Electrical Degradation Index, a sum of fractions"},
+      "sql": "SELECT e.elecregistry AS reading_id, p.panemark AS panel_id, p.panemfr AS manufacturer, p.panetype AS panel_type, (e.ffactorinit - e.ffactorcurr) / NULLIF(e.ffactorinit, 0) + (e.vocinitv - e.voccurrv) / NULLIF(e.vocinitv, 0) + (e.iscinita - e.isccurra) / NULLIF(e.iscinita, 0) AS edi FROM public.electrical e JOIN public.panel p ON p.panemark = e.engyunitref"
+    }
+  ]
+}
