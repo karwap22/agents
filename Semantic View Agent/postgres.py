@@ -23,6 +23,10 @@ FORBIDDEN_KEYWORDS = {
 }
 
 
+class TableNotFoundError(ValueError):
+    pass
+
+
 def database_url():
     load_dotenv()
     url = os.getenv("DATABASE_URL")
@@ -48,7 +52,7 @@ def get_pool():
 def pool_stats():
     return get_pool().get_stats()
 
-def database_query(sql, timeout=30):
+def database_query(sql, timeout=30, *, row_factory=dict_row):
     trace(
         "postgres_query_started",
         sql_length=len(sql),
@@ -57,7 +61,7 @@ def database_query(sql, timeout=30):
 
     try:
         with get_pool().connection() as connection:
-            with connection.cursor() as cursor:
+            with connection.cursor(row_factory=row_factory) as cursor:
                 cursor.execute(
                     "SELECT set_config('statement_timeout', %s, false)",
                     (str(timeout * 1000),),
@@ -184,7 +188,7 @@ def describe_table(schema, table):
         ORDER BY ordinal_position
     """)
     if not columns:
-        raise ValueError(f"Table {schema}.{table} was not found.")
+        raise TableNotFoundError(f"Table {schema}.{table} was not found.")
     primary_key = query(f"""
         SELECT kcu.column_name
         FROM information_schema.table_constraints tc

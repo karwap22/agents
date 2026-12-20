@@ -1,14 +1,17 @@
 import json
 import logging
 import time
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Path, Query, Request
 from threading import BoundedSemaphore
+from openai import APIError, APITimeoutError
 from pydantic import BaseModel, Field
 
 from main import run_agent_turn
+from postgres import TableNotFoundError, describe_table, list_schemas, list_tables
 from prompts import AGENT_PROMPT
+from redis_store import QueueFullError, enqueue_job, get_job, load_session, save_session
 from tracing import reset_request_id, set_request_id
 
 
@@ -23,10 +26,25 @@ chat_slots = BoundedSemaphore(MAX_CONCURRENT_CHAT_REQUESTS)
 
 class ChatRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=4000)
+    session_id: UUID | None = None
 
 
 class ChatResponse(BaseModel):
     answer: str
+    session_id: UUID
+
+
+class JobRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+
+
+class JobResponse(BaseModel):
+    job_id: UUID
+    session_id: UUID
+    status: str
+    attempts: int = 0
+    answer: str | None = None
+    error: str | None = None
 
 
 @app.middleware("http")
@@ -71,6 +89,61 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/metadata/schemas")
+def schemas():
+    return {"schemas": list_schemas()}
+
+
+@app.get("/metadata/tables")
+def tables(schema: str = Query(min_length=1, max_length=63)):
+    return {"schema": schema, "tables": list_tables(schema)}
+
+
+@app.get("/metadata/tables/{schema}/{table}")
+def table_metadata(
+    schema: str = Path(min_length=1, max_length=63),
+    table: str = Path(min_length=1, max_length=63),
+):
+    try:
+        return describe_table(schema, table)
+    except TableNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/jobs", response_model=JobResponse, status_code=202)
+def create_job(
+    request: JobRequest,
+    idempotency_key: str | None = Header(
+        default=None,
+        alias="Idempotency-Key",
+        max_length=128,
+    ),
+):
+    job_id = uuid4()
+    session_id = uuid4()
+    try:
+        return enqueue_job(
+            str(job_id),
+            str(session_id),
+            request.prompt,
+            idempotency_key,
+        )
+    except QueueFullError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+            headers={"Retry-After": "1"},
+        ) from error
+
+
+@app.get("/jobs/{job_id}", response_model=JobResponse)
+def job_status(job_id: UUID):
+    job = get_job(str(job_id))
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job was not found.")
+    return job
+
+
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
     if not chat_slots.acquire(blocking=False):
@@ -81,8 +154,18 @@ def chat(request: ChatRequest):
         )
 
     try:
-        messages = [{"role": "system", "content": AGENT_PROMPT}]
-        answer, _ = run_agent_turn(messages, request.prompt)
-        return ChatResponse(answer=answer)
+        session_id = request.session_id or uuid4()
+        session_key = str(session_id)
+        messages = load_session(session_key)
+        if messages is None:
+            messages = [{"role": "system", "content": AGENT_PROMPT}]
+
+        answer, messages = run_agent_turn(messages, request.prompt)
+        save_session(session_key, messages)
+        return ChatResponse(answer=answer, session_id=session_id)
+    except APITimeoutError as error:
+        raise HTTPException(status_code=504, detail="LLM request timed out.") from error
+    except APIError as error:
+        raise HTTPException(status_code=502, detail="LLM request failed.") from error
     finally:
         chat_slots.release()
