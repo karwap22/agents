@@ -40,6 +40,7 @@ def trace(step, **details):
     if request_id:
         event["request_id"] = request_id
 
+    TRACE_FILE.parent.mkdir(parents=True, exist_ok=True)
     with TRACE_FILE.open("a", encoding="utf-8") as file:
         file.write(json.dumps(event) + "\n")
 
