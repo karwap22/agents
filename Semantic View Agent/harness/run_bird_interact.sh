@@ -5,6 +5,7 @@
 #   LLM_API_KEY=... harness/run_bird_interact.sh --agent nvidia/nemotron-3.5-lightning-30b-a3b --user <model> --limit 10
 #
 # Fake models (fake-naive, fake-oracle, fake-user) are served locally on port 9100 for the run.
+# --agent semantic/<model> adds the semantic agent's knowledge brief, served locally on port 9101.
 # Results go under evaluation-data/BIRD-Interact/bird_interact_agent/outputs/batch_runs/, which is never committed.
 set -euo pipefail
 
@@ -52,16 +53,20 @@ ln -sfn "../../../bird_interact_data_with_gt.jsonl" "$DATA_DIR/bird_interact_dat
 docker start bird_interact_postgresql >/dev/null
 docker compose -f "$BIRD/env/docker-compose.yml" up -d --no-deps bird_interact_eval >/dev/null
 
-# 4. Serve the fake models for this run if either side uses one.
-if [[ "$AGENT" == fake-* || "$USER_MODEL" == fake-* ]]; then
+# 4. Serve what this run needs: the fake models, the semantic agent, or both.
+PIDS=()
+trap 'for pid in "${PIDS[@]:-}"; do [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true; done' EXIT
+serve() {  # serve <module> <port>; Docker Desktop lets the containers reach this machine's own address
   # python -m: the venv's own uvicorn script points at the folder the venv was first created in.
   (cd "$REPO/Semantic View Agent" && GT_DATA_PATH="$GT_FILE" exec "$REPO/venv/bin/python" -m uvicorn \
-     harness.fake_harness_llm:app --host 0.0.0.0 --port 9100 --log-level warning) &
-  FAKE_PID=$!
-  trap 'kill "$FAKE_PID" 2>/dev/null || true' EXIT
-  for _ in {1..50}; do curl -s -o /dev/null http://127.0.0.1:9100/docs && break; sleep 0.2; done
-  curl -s -o /dev/null http://127.0.0.1:9100/docs || { echo "The fake model server did not start on port 9100." >&2; exit 1; }
-fi
+     "harness.$1:app" --host 127.0.0.1 --port "$2" --log-level warning) &
+  PIDS+=("$!")
+  for _ in {1..50}; do curl -s -o /dev/null "http://127.0.0.1:$2/docs" && return; sleep 0.2; done
+  echo "harness.$1 did not start on port $2." >&2
+  exit 1
+}
+if [[ "$AGENT" == *fake-* || "$USER_MODEL" == *fake-* ]]; then serve fake_harness_llm 9100; fi
+if [[ "$AGENT" == semantic/* ]]; then serve semantic_agent_llm 9101; fi
 
 # 5. Run the official batch harness.
 RUN="$(date +%Y%m%d_%H%M%S)_$(echo "$AGENT" | sed 's/[^a-zA-Z0-9_-]/-/g')_patience_${PATIENCE}"

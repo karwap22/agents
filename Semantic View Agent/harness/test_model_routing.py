@@ -29,6 +29,7 @@ class ModelRoutingTests(unittest.TestCase):
             module = importlib.import_module("src.llm_utils.call_api_batch")
             with patch.object(module, "OpenAI") as client:
                 module.call_api_model([{"role": "user", "content": "hi"}], model)
+        self.client_options = client.call_args.kwargs
         client.return_value.chat.completions.create.assert_called_once()
         return client.return_value.chat.completions.create.call_args.kwargs
 
@@ -43,6 +44,13 @@ class ModelRoutingTests(unittest.TestCase):
 
         self.assertEqual(request["model"], NEMOTRON)
         self.assertEqual(request["extra_body"], {"chat_template_kwargs": {"enable_thinking": False}})
+
+    def test_semantic_models_go_to_the_local_service_with_the_key(self):
+        request = self.request_for(f"semantic/{NEMOTRON}")
+
+        self.assertEqual(request["model"], f"semantic/{NEMOTRON}")
+        self.assertIn(":9101/", self.client_options["base_url"])
+        self.assertEqual(self.client_options["api_key"], "test-key")
 
 
 if __name__ == "__main__":

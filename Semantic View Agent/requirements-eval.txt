@@ -2,3 +2,5 @@
 -r requirements.txt
 sqlglot==28.10.1
 fastembed==0.9.1
+# HTTP client for the harness's semantic agent service.
+httpx==0.28.1

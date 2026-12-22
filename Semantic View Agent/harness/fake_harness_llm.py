@@ -31,7 +31,7 @@ def load_tasks():
         return [json.loads(line) for line in source if line.strip()]
 
 
-def _turn(thought, target, action):
+def turn(thought, target, action):
     return f"<thought>{thought}</thought>\n<interaction_object>{target}</interaction_object>\n<action>{action}</action>"
 
 
@@ -39,7 +39,7 @@ def _submission(statements):
     if isinstance(statements, str):
         statements = [statements]
     sql ="\n".join(statement.strip().rstrip(";") + ";" for statement in statements if statement.strip())
-    return _turn("Submitting the reference query.", "User", f'submit("""{sql}""")')
+    return turn("Submitting the reference query.", "User", f'submit("""{sql}""")')
 
 
 def agent_reply(model, prompt, tasks):
@@ -47,10 +47,10 @@ def agent_reply(model, prompt, tasks):
     if model == "fake-naive":
         turns = history.count("Observation:")
         if turns == 0:
-            return _turn("Read the schema first.", "Environment", "get_schema()")
+            return turn("Read the schema first.", "Environment", "get_schema()")
         if turns == 1:
-            return _turn("Check one detail with the user.", "User", 'ask("Which table should I use?")')
-        return _turn("Submit a placeholder query.", "User", 'submit("""SELECT 1""")')
+            return turn("Check one detail with the user.", "User", 'ask("Which table should I use?")')
+        return turn("Submit a placeholder query.", "User", 'submit("""SELECT 1""")')
 
     task = next((task for task in tasks if task["amb_user_query"] in head), None)
     if task is None:
