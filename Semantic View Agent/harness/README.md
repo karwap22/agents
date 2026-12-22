@@ -17,6 +17,15 @@ phases: 0.7 for the first question and 0.3 for the follow-up.
   - `fake-naive` reads the schema, asks once and submits a wrong query.
   - `fake-oracle` submits the reference SQL.
   - `fake-user` declines every question.
+- `semantic_agent_llm.py`: puts the semantic agent between the harness and a model. Use it by adding
+  `semantic/` to the agent's name.
+  - It loads the schema and every visible definition first, with official actions at their normal cost
+    (2 units).
+  - It then gives the model a brief from `../knowledge_brief.py` instead of the full list: the
+    definitions that match the question, the ones they rely on, and the names of the rest.
+  - It removes the definitions' ids, because gaps in them show which ones the benchmark hides.
+  - It passes on the harness's API key and stores none.
+- `test_semantic_agent_llm.py`: tests that service without calling a model.
 - `test_action_quotes.py`: tests the quote fix, and the patched parser when the checkout is there.
 - `test_model_routing.py`: checks the patched routing; it skips without the patched checkout.
 - `score_run.py`: scores a run from its phase flags. The harness's own "Average Reward" keeps only
@@ -36,6 +45,9 @@ From `Semantic View Agent/`:
 harness/run_bird_interact.sh --agent fake-oracle --user fake-user --threads 8   # free, all 300 tasks, about 4 minutes
 ../venv/bin/python -m harness.score_run <run folder>/results.jsonl
 ```
+
+To dry-run the semantic agent, use `--agent semantic/fake-oracle`. If the patch has changed since you last
+applied it, undo the old one in the BIRD checkout first (`git checkout -- bird_interact_agent`).
 
 A real model needs an entry in `custom_models` in the patch and its key in the environment, for example
 `LLM_API_KEY=... harness/run_bird_interact.sh --agent nvidia/nemotron-3.5-lightning-30b-a3b --user <model> --limit 10`.
@@ -57,3 +69,15 @@ and some don't match their own results when run again. No agent can score above 
 |------------|------:|--------:|--------:|------------------:|
 | Query      |   195 |     183 |     168 |             91.54 |
 | Management |   105 |     103 |      95 |             95.81 |
+
+## Knowledge brief coverage
+
+Checked offline on all 300 tasks (2026-12-22), using the benchmark's knowledge labels only to score:
+
+| Question  | Tasks needing a visible definition | All of them shown in the brief |
+|-----------|-----------------------------------:|-------------------------------:|
+| First     |                                238 |                      211 (89%) |
+| Follow-up |                                 91 |                       88 (97%) |
+
+The brief shows about 18 definitions and is a third of the full list's length. The agent can still look
+up the others by name. This measures what the agent is shown, not whether its SQL improves.
