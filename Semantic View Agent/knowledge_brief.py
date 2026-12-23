@@ -15,16 +15,21 @@ def _mentions(text, entry):
     return name in text.lower() or any(re.search(rf"\b{re.escape(acronym)}\b", text) for acronym in acronyms)
 
 
-def select_entries(questions, entries, limit=MATCH_LIMIT):
-    """Return (shown, rest): each question's best keyword matches, then every definition they rely on."""
+def match_entries(questions, entries, limit=MATCH_LIMIT):
+    """Return each question's best keyword matches, best first."""
     documents = [f"{entry['knowledge']} {entry['description']} {entry['definition']}" for entry in entries]
-    shown = []
+    matches = []
     for question in questions:
-        shown += [index for index in keyword_ranking(question, documents)[:limit] if index not in shown]
-    for index in shown:  # grows while it runs, so dependencies of dependencies are followed too
-        shown += [other for other in range(len(entries))
-                  if other not in shown and _mentions(entries[index]["definition"], entries[other])]
-    return [entries[index] for index in shown], [entries[index] for index in range(len(entries)) if index not in shown]
+        matches += [index for index in keyword_ranking(question, documents)[:limit] if index not in matches]
+    return [entries[index] for index in matches]
+
+
+def select_entries(questions, entries, limit=MATCH_LIMIT):
+    """Return (shown, rest): the best matches, then every definition they rely on."""
+    shown = match_entries(questions, entries, limit)
+    for entry in shown:  # grows while it runs, so dependencies of dependencies are followed too
+        shown += [other for other in entries if other not in shown and _mentions(entry["definition"], other)]
+    return shown, [entry for entry in entries if entry not in shown]
 
 
 def knowledge_brief(questions, entries):

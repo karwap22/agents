@@ -5,7 +5,7 @@
 #   LLM_API_KEY=... harness/run_bird_interact.sh --agent nvidia/nemotron-3.5-lightning-30b-a3b --user <model> --limit 10
 #
 # Fake models (fake-naive, fake-oracle, fake-user) are served locally on port 9100 for the run.
-# --agent semantic/<model> adds the semantic agent's knowledge brief, served locally on port 9101.
+# --agent semantic/<model>, semantic-full/<model> or semantic-gaps/<model> adds the semantic agent, served on port 9101.
 # Results go under evaluation-data/BIRD-Interact/bird_interact_agent/outputs/batch_runs/, which is never committed.
 set -euo pipefail
 
@@ -66,7 +66,7 @@ serve() {  # serve <module> <port>; Docker Desktop lets the containers reach thi
   exit 1
 }
 if [[ "$AGENT" == *fake-* || "$USER_MODEL" == *fake-* ]]; then serve fake_harness_llm 9100; fi
-if [[ "$AGENT" == semantic/* ]]; then serve semantic_agent_llm 9101; fi
+if [[ "$AGENT" == semantic*/* ]]; then serve semantic_agent_llm 9101; fi
 
 # 5. Run the official batch harness.
 RUN="$(date +%Y%m%d_%H%M%S)_$(echo "$AGENT" | sed 's/[^a-zA-Z0-9_-]/-/g')_patience_${PATIENCE}"
