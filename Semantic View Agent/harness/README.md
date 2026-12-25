@@ -17,14 +17,12 @@ phases: 0.7 for the first question and 0.3 for the follow-up.
   - `fake-naive` reads the schema, asks once and submits a wrong query.
   - `fake-oracle` submits the reference SQL.
   - `fake-user` declines every question.
-- `semantic_agent_llm.py`: puts the semantic agent between the harness and a model. Use it by adding
-  `semantic/` to the agent's name.
-  - It loads the schema and every visible definition first, with official actions at their normal cost
-    (2 units).
-  - It then gives the model a brief from `../knowledge_brief.py` instead of the full list: the
-    definitions that match the question, the ones they rely on, and the names of the rest.
-  - It removes the definitions' ids, because gaps in them show which ones the benchmark hides.
-  - It passes on the harness's API key and stores none.
+- `semantic_agent_llm.py`: puts the semantic agent between the harness and a model. It loads the schema and
+  every visible definition first, with official actions at their normal cost (2 units). It removes the
+  definitions' ids, because gaps in them show which ones the benchmark hides. It passes on the harness's API
+  key and stores none. See "Variants" for what the model is then given.
+- `compare_runs.py`: compares two runs over the same tasks. It lists the tasks gained and lost, a sign test,
+  and what each run spent: questions, lookups, submissions, SQL errors, budget and tokens.
 - `test_semantic_agent_llm.py`: tests that service without calling a model.
 - `test_action_quotes.py`: tests the quote fix, and the patched parser when the checkout is there.
 - `test_model_routing.py`: checks the patched routing; it skips without the patched checkout.
@@ -58,6 +56,25 @@ Ask before any paid run: the user simulator receives each task's ambiguity label
 
 Results go to `evaluation-data/BIRD-Interact/bird_interact_agent/outputs/batch_runs/`. Never commit them.
 
+## Variants
+
+Each variant adds one thing to the one before it, so comparing neighbors shows what that thing gains and loses.
+Put the variant before the model's name, for example `--agent semantic-gaps/<model>`.
+
+| Agent                   | What the model is given                                       | What comparing it with the row above shows |
+|-------------------------|---------------------------------------------------------------|--------------------------------------------|
+| `<model>`               | Only what it looks up itself                                  |                                            |
+| `semantic-full/<model>` | Every visible definition                                      | Loading knowledge at the start             |
+| `semantic/<model>`      | A brief: matching definitions, those they rely on, other names | Choosing knowledge instead of giving it all |
+| `semantic-gaps/<model>` | The brief, plus terms that nothing visible defines            | Pointing out what is missing               |
+
+```bash
+../venv/bin/python -m harness.compare_runs <before>/results.jsonl <after>/results.jsonl
+```
+
+Report the tasks lost as well as the tasks gained, and keep results that show no change or harm. Model output
+varies between identical runs, so repeat a small run before drawing a conclusion from it.
+
 ## Ceiling
 
 With the reference SQL submitted for every task (`fake-oracle`, 2026-12-22), the harness scores
@@ -81,3 +98,19 @@ Checked offline on all 300 tasks (2026-12-22), using the benchmark's knowledge l
 
 The brief shows about 18 definitions and is a third of the full list's length. The agent can still look
 up the others by name. This measures what the agent is shown, not whether its SQL improves.
+
+## Gap detection
+
+`../knowledge_gaps.py` flags acronyms that the question or its matching definitions use, but that no visible
+definition's name and nothing in the schema explains. The rule was chosen on nine databases and then scored
+once, unchanged, on the other nine (2026-12-23). The benchmark's labels were used only to score it. An earlier, rougher
+rule had been totalled over all 18 databases while planning, so the held-out half is not completely unseen.
+
+| Databases        | Hidden definitions flagged | Flags that were right | Tasks hiding nothing, but flagged |
+|------------------|---------------------------:|----------------------:|----------------------------------:|
+| Used to choose it |             72 of 139 (52%) |       72 of 136 (53%) |                           7 of 26 |
+| Held out         |             71 of 126 (56%) |       71 of 161 (44%) |                          14 of 41 |
+
+So about half the hidden definitions are missed, and about half the flags are false alarms. A question costs 2
+budget units, so a false alarm can leave less budget for the SQL. The service leaves the note out once
+the agent has asked about a term, or when asking would leave too little budget to submit.

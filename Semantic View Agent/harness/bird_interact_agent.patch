@@ -75,10 +75,10 @@ index 7520148..5215293 100644
      # Call the API request function
      return api_request(messages, engine, client, backend, **kwargs)
 diff --git a/bird_interact_agent/src/llm_utils/config.py b/bird_interact_agent/src/llm_utils/config.py
-index 60221a7..92b6724 100644
+index 60221a7..b577e39 100644
 --- a/bird_interact_agent/src/llm_utils/config.py
 +++ b/bird_interact_agent/src/llm_utils/config.py
-@@ -7,4 +7,26 @@ model_config = {
+@@ -7,4 +7,28 @@ model_config = {
          "api_key": "Your OpenAI API Key",
          "base_url": "Your Base URL",
      },
@@ -100,10 +100,12 @@ index 60221a7..92b6724 100644
 +        "engine": "nvidia/nemotron-3.5-lightning-30b-a3b",
 +        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
 +    },
-+    # The same models with the semantic agent's knowledge brief, through harness/semantic_agent_llm.py.
-+    "semantic/fake-naive": {"base_url": os.getenv("SEMANTIC_LLM_URL", "http://host.docker.internal:9101/v1"), "api_key_env": None},
-+    "semantic/fake-oracle": {"base_url": os.getenv("SEMANTIC_LLM_URL", "http://host.docker.internal:9101/v1"), "api_key_env": None},
-+    "semantic/nvidia/nemotron-3.5-lightning-30b-a3b": {
-+        "base_url": os.getenv("SEMANTIC_LLM_URL", "http://host.docker.internal:9101/v1"), "api_key_env": "LLM_API_KEY",
-+    },
 +}
++
++# The same models with the semantic agent's knowledge, through harness/semantic_agent_llm.py.
++for variant in ("semantic", "semantic-full", "semantic-gaps"):
++    for model in ("fake-naive", "fake-oracle", "nvidia/nemotron-3.5-lightning-30b-a3b"):
++        custom_models[f"{variant}/{model}"] = {
++            "base_url": os.getenv("SEMANTIC_LLM_URL", "http://host.docker.internal:9101/v1"),
++            "api_key_env": custom_models[model]["api_key_env"],
++        }

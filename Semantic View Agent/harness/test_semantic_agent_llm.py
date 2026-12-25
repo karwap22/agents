@@ -67,6 +67,40 @@ class WithBriefTests(unittest.TestCase):
             with_brief(agent_prompt(SCHEMA, ("get_all_knowledge_definitions()", "Error (DB): gone")))
 
 
+GAP_ENTRIES = [{"id": 0, "knowledge": "Milk Waste Rate", "description": "", "definition": "Litres wasted over MTT."}]
+GAP_KNOWLEDGE = ("get_all_knowledge_definitions()", json.dumps(GAP_ENTRIES, indent=2))
+
+
+class VariantTests(unittest.TestCase):
+    def test_full_gives_every_definition_without_ids(self):
+        prompt = with_brief(agent_prompt(SCHEMA, KNOWLEDGE), "semantic-full")
+
+        self.assertIn("Litres thrown away", prompt)
+        self.assertIn("Ten or more visits", prompt)
+        self.assertNotIn('"id"', prompt)
+
+    def test_only_the_gaps_variant_names_undefined_terms(self):
+        prompt = agent_prompt(SCHEMA, GAP_KNOWLEDGE)
+
+        self.assertIn("defined nowhere", with_brief(prompt, "semantic-gaps"))
+        self.assertNotIn("defined nowhere", with_brief(prompt, "semantic"))
+        self.assertNotIn("defined nowhere", with_brief(prompt, "semantic-full"))
+
+    def test_a_term_the_agent_has_asked_about_is_dropped(self):
+        asked = ("ask('What is MTT?')", "Mean time to throw away.")
+
+        self.assertNotIn("defined nowhere", with_brief(agent_prompt(SCHEMA, GAP_KNOWLEDGE, asked), "semantic-gaps"))
+
+    def test_no_note_when_asking_would_leave_too_little_to_submit(self):
+        prompt = agent_prompt(SCHEMA, GAP_KNOWLEDGE).replace("Remaining budget: 9.0", "Remaining budget: 4.5")
+
+        self.assertNotIn("defined nowhere", with_brief(prompt, "semantic-gaps"))
+
+    def test_an_unknown_variant_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "semantic-typo"):
+            with_brief(agent_prompt(SCHEMA, KNOWLEDGE), "semantic-typo")
+
+
 class ServiceTests(unittest.TestCase):
     def post(self, prompt, model="semantic/fake-naive", **extra):
         body = {"model": model, "messages": [{"role": "user", "content": prompt}], **extra}
@@ -102,6 +136,13 @@ class ServiceTests(unittest.TestCase):
 
         self.assertEqual(upstream.call_args.args[0], "https://integrate.api.nvidia.com/v1/chat/completions")
         self.assertEqual(upstream.call_args.kwargs["json"]["model"], "nvidia/nemotron")
+
+    def test_the_model_name_chooses_the_variant(self):
+        _, upstream = self.post(agent_prompt(SCHEMA, GAP_KNOWLEDGE), model="semantic-gaps/nvidia/nemotron")
+        sent = upstream.call_args.kwargs["json"]
+
+        self.assertEqual(sent["model"], "nvidia/nemotron")
+        self.assertIn("defined nowhere", sent["messages"][0]["content"])
 
     def test_upstream_errors_reach_the_harness(self):
         with patch("harness.semantic_agent_llm.httpx.post", return_value=httpx.Response(429, json={"error": "slow"})):

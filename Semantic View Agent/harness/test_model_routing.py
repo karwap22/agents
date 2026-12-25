@@ -46,11 +46,13 @@ class ModelRoutingTests(unittest.TestCase):
         self.assertEqual(request["extra_body"], {"chat_template_kwargs": {"enable_thinking": False}})
 
     def test_semantic_models_go_to_the_local_service_with_the_key(self):
-        request = self.request_for(f"semantic/{NEMOTRON}")
+        for variant in ("semantic", "semantic-full", "semantic-gaps"):
+            with self.subTest(variant=variant):
+                request = self.request_for(f"{variant}/{NEMOTRON}")
 
-        self.assertEqual(request["model"], f"semantic/{NEMOTRON}")
-        self.assertIn(":9101/", self.client_options["base_url"])
-        self.assertEqual(self.client_options["api_key"], "test-key")
+                self.assertEqual(request["model"], f"{variant}/{NEMOTRON}")
+                self.assertIn(":9101/", self.client_options["base_url"])
+                self.assertEqual(self.client_options["api_key"], "test-key")
 
 
 if __name__ == "__main__":
