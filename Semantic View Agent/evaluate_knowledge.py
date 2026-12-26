@@ -138,7 +138,7 @@ def collect(jobs, answer, path, setup, workers=4):
     return len(waiting)
 
 
-def model_answer(thinking):
+def model_answer(thinking, temperature=0):
     """Return a function that asks the model one prompt, at a pace the API allows."""
     from llm import chat_completion
 
@@ -148,7 +148,7 @@ def model_answer(thinking):
         with lock:
             time.sleep(SECONDS_BETWEEN_CALLS)
         started = time.perf_counter()
-        completion = chat_completion([{"role": "user", "content": prompt}], temperature=0,
+        completion = chat_completion([{"role": "user", "content": prompt}], temperature=temperature,
                                      max_tokens=MAX_TOKENS[thinking],
                                      extra_body={"chat_template_kwargs": {"enable_thinking": thinking}})
         choice = completion.choices[0]

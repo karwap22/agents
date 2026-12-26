@@ -219,6 +219,27 @@ The earlier experiments mostly gave both arms the definitions the benchmark sele
 
 The nine databases not used to choose the undefined-terms rule gave a similar result: 1, 29 and 31 correct of 96. None of the Mental database's 11 tasks was solved in any arm. This is one model with one attempt per prompt, and the coverage and variation checks were made after seeing the scores.
 
+### 14. Does agreement between drafts show that a formula is correct?
+
+Earlier drafting runs had thinking turned off and matched few of the reviewed relations. This test asked whether the agent can check its own work: draft a formula several times and keep it only if two drafts return the same results.
+
+It used 30 public formulas, ten each from Crypto, Solar and Museum. Six had reviewed SQL. The other 24 answer keys were written from the public definitions before any drafts existed, and each matched a separate calculation in Python. Formulas were included only if all their inputs exist and their tables link by declared keys, so harder cases were left out. `nvidia/nemotron-3.5-lightning-30b-a3b` drafted each one three times with thinking on and temperature 0.7, from the schema, column meanings and the definitions the formula builds on. The prompt said what each row represents and asked only for a key and a value. That makes it easier than the drafting in experiments 9 and 12, so the results are not directly comparable.
+
+The pass mark, set before the run, was at least 15 formulas kept and at least 80% of those correct.
+
+| Formulas | Tested | Kept | Kept and correct | Correct drafts |
+|---|---:|---:|---:|---:|
+| Stand alone | 17 | 14 | 14 | 42 of 51 |
+| Build on other formulas | 13 | 8 | 7 | 21 of 39 |
+| Total | 30 | 22 | 21 (95%) | 63 of 90 |
+
+- **The check passed, but agreement added little.** Of the 68 drafts that returned a usable result, 63 were correct (93%). Taking the first usable draft would have given 27 correct formulas and 2 wrong ones. Requiring agreement gave 21 correct and 1 wrong, and dropped 6 formulas that had a correct draft.
+- **Most failures were SQL that didn't run.** 22 of 90 drafts gave no usable result, including 5 cut off at the 20,000-token limit. These failures are visible, so they can be retried.
+- **Agreement can miss a shared mistake.** Both usable drafts of Artifact Exhibition Compatibility dropped the same "10 −" from the showcase stability formula inside it, and agreed on the wrong result. All three drafts of the stability formula on its own were correct.
+- **Wrong results came mostly from nesting.** Four of the five wrong drafts lost a constant or factor while combining formulas. This supports building complex formulas from simpler ones that have already been checked.
+
+With 22 kept formulas, the plausible range for the share correct is wide, roughly 78% to 99%. This doesn't test whether the agent can choose the right row level itself, or whether the formulas improve answers to questions. The comparison with taking the first usable draft was made after seeing the scores.
+
 ## Blockers and resolutions
 
 | Blocker or risk | Resolution and what it taught us |
@@ -264,6 +285,7 @@ These studies use different models, tasks, and accuracy definitions. Their repor
 | Reviewed metrics, held-out cases, and automatic drafting | [metric_catalog.json](metric_catalog.json), [metric_cases.json](metric_cases.json), [evaluate_metrics.py](evaluate_metrics.py), [evaluate_metric_builder.py](evaluate_metric_builder.py) |
 | Structured plan compiler and paired evaluation | [metric_query_plan.py](metric_query_plan.py), [evaluate_metric_plans.py](evaluate_metric_plans.py), [metric_plan_cases.json](metric_plan_cases.json) |
 | One-call test of definitions and gap detection | [evaluate_knowledge.py](evaluate_knowledge.py), [knowledge_brief.py](knowledge_brief.py), [knowledge_gaps.py](knowledge_gaps.py) |
+| Agreement between formula drafts | [evaluate_metric_agreement.py](evaluate_metric_agreement.py), [metric_agreement_cases.json](metric_agreement_cases.json) |
 | Targeted SQL requirements and checks | [metric_sql_checks.py](metric_sql_checks.py), [test_metric_sql_checks.py](test_metric_sql_checks.py) |
 
 From `Semantic View Agent`, use the existing project virtual environment. Keep connection strings and model keys in the existing local configuration or shell. The evaluator reads `EVAL_DATABASE_URL`; the metadata generator reads `DATABASE_URL`. Live model calls use `LLM_API_KEY` or `API`, and support `LLM_BASE_URL` and `LLM_MODEL`. The reported live benchmark runs used `nvidia/nemotron-3.5-lightning-30b-a3b`. No extra `.env` is required.
@@ -322,10 +344,20 @@ The run reports were written to temporary local directories under `/private/tmp`
 
 Checked locally on 2026-12-25: 194 of the 195 reference queries score as correct when used as answers, and the other one fails to run in PostgreSQL, so its task is left out. This is not an official BIRD-Interact score, and it doesn't measure exploring, budget or follow-ups. The `ask` test matches definitions by name or acronym, so it misses questions that only paraphrase them.
 
+### Formula agreement test
+
+```bash
+../venv/bin/python evaluate_metric_agreement.py preview    # counts calls and tokens; no model call
+../venv/bin/python evaluate_metric_agreement.py run --limit 6 --output <new-file>.jsonl    # calls the model; the six reviewed formulas come first
+../venv/bin/python evaluate_metric_agreement.py score <file>.jsonl    # local; needs EVAL_DATABASE_URL
+```
+
+`run` resumes and paces calls like the one-call test. Answer keys stay local and are never part of a prompt. Never commit the drafts.
+
 ## What to keep and what to test next
 
 - **Keep the documented catalog and typed JSONB paths.** They improve grounding and are useful on their own. Distinguish a documented field, a property observed in profiling, and an inferred business convention.
-- **Keep the four reviewed executable definitions as a pilot registry.** The agent can draft more definitions from public documentation and aggregate profiles. Validate interface, grain, join cardinality, missing or zero denominators, and calculations locally before admitting any draft to the registry. Two out of four drafts matched in this pilot.
+- **Keep the four reviewed executable definitions as a pilot registry.** The agent can draft more definitions from public documentation and aggregate profiles. Validate interface, grain, join cardinality, missing or zero denominators, and calculations locally before admitting any draft to the registry. Two out of four drafts matched in this pilot. In experiment 14, 63 of 68 usable drafts were correct when the prompt gave the row level. Retry drafts that don't run, and build nested formulas from ones that have already been checked.
 - **Keep free-form SQL over a verified relation as the current benchmark baseline.** The structured plan experiment scored 4/8 on fresh questions against 7/8 for free-form SQL. Targeted model-extracted requirement checks produced no fresh-set gains and regressed on the development set. The executable metric definitions remain the strongest demonstrated improvement; validating automatic metric drafts and testing broader coverage are the next priorities.
 - **Measure coverage and correctness separately.** The final metric test used questions that named the four supported metrics, with two unrelated controls. Test paraphrases, metric combinations, unknown metrics, and a fresh database before drawing broader conclusions. Track result correctness, routing, compilation failures, and cases where an ambiguity should be surfaced. Hold the model and retry budget fixed when comparing changes.
 - **Use the short brief for definitions, and work on how they are applied.** Keyword selection matched the full list with fewer tokens in experiment 13. Most remaining failures had every labelled definition available, so better selection has little left to add on these questions. Vague questions with hidden definitions are still untested. A knowledge graph was considered. The current evidence supports improving the actual metric definitions and how they are applied before investing in a graph.
