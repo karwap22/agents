@@ -32,7 +32,7 @@ def select_entries(questions, entries, limit=MATCH_LIMIT):
     return shown, [entry for entry in entries if entry not in shown]
 
 
-def knowledge_brief(questions, entries):
+def knowledge_brief(questions, entries, can_look_up=True):
     """Describe the selected definitions and name the others. Entry ids are left out on purpose."""
     shown, rest = select_entries(questions, entries)
     lines = [f"Definitions that match the question, and those they rely on ({len(shown)} of {len(entries)}):"
@@ -40,6 +40,6 @@ def knowledge_brief(questions, entries):
     for entry in shown:
         lines.append(f"- {entry['knowledge']}: {entry['description']} Definition: {entry['definition']}")
     if rest:
-        lines += ["", "Other definitions, by name only. Look one up if the question needs it:",
-                  "; ".join(entry["knowledge"] for entry in rest)]
+        heading = "Other definitions, by name only" + (". Look one up if the question needs it:" if can_look_up else ":")
+        lines += ["", heading, "; ".join(entry["knowledge"] for entry in rest)]
     return "\n".join(lines)

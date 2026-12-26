@@ -72,6 +72,13 @@ class KnowledgeBriefTests(unittest.TestCase):
         self.assertIn("No definition matches", text)
         self.assertIn("Milk Waste Rate", text)
 
+    def test_offers_a_lookup_only_when_the_model_can_make_one(self):
+        self.assertIn("Look one up", knowledge_brief(["milk waste"], ENTRIES))
+        without = knowledge_brief(["milk waste"], ENTRIES, can_look_up=False)
+
+        self.assertNotIn("Look one up", without)
+        self.assertIn("Loyal Customer", without)
+
 
 if __name__ == "__main__":
     unittest.main()
