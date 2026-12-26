@@ -1,0 +1,255 @@
+[
+  {
+    "database": "crypto",
+    "id": 10,
+    "name": "Whale Order",
+    "rows": "One row per order. The key is orders.orderspivot, and the value is true or false.",
+    "key": "order_id",
+    "reviewed_relation": "metric_whale_orders",
+    "reviewed_value": "is_whale",
+    "note": "Compare every order with one shared snapshot: the market data linked from the market stats record with the greatest ID. Compare buys with the best ask quantity and sells with the best bid quantity."
+  },
+  {
+    "database": "crypto",
+    "id": 34,
+    "name": "Profit Factor",
+    "rows": "One row per account scope, over the balances of all its users. The key is users.acctscope.",
+    "key": "account_scope",
+    "reviewed_relation": "metric_profit_factor_by_scope",
+    "reviewed_value": "profit_factor"
+  },
+  {
+    "database": "solar",
+    "id": 0,
+    "name": "Panel Performance Ratio (PPR)",
+    "rows": "One row per performance reading, with its panel. The key is performance.perfregistry.",
+    "key": "reading_id",
+    "reviewed_relation": "metric_panel_performance",
+    "reviewed_value": "ppr_pct"
+  },
+  {
+    "database": "solar",
+    "id": 38,
+    "name": "Electrical Degradation Index (EDI)",
+    "rows": "One row per electrical reading, with its panel. The key is electrical.elecregistry.",
+    "key": "reading_id",
+    "reviewed_relation": "metric_electrical_degradation",
+    "reviewed_value": "edi"
+  },
+  {
+    "database": "museum",
+    "id": 0,
+    "name": "Conservation Priority Index (CPI)",
+    "rows": "One row per artifact rating, with its artifact. The key is artifactratings.ratingrecordregistry.",
+    "key": "rating_id",
+    "reviewed_relation": "metric_conservation_priority",
+    "reviewed_value": "cpi"
+  },
+  {
+    "database": "museum",
+    "id": 5,
+    "name": "Showcase Environmental Stability Rating (SESR)",
+    "rows": "One row per environmental reading, with its showcase. The key is environmentalreadingscore.envreadregistry.",
+    "key": "reading_id",
+    "reviewed_relation": "metric_showcase_stability",
+    "reviewed_value": "sesr"
+  },
+  {
+    "database": "crypto",
+    "id": 3,
+    "name": "Arbitrage Opportunity Score (AOS)",
+    "rows": "One row per analytics record.",
+    "key": "analyticsindicatorsnode",
+    "sql": "SELECT x.analyticsindicatorsnode, (x.market_sentiment_indicators->'arbitrage'->>'arbpotential')::numeric + (x.market_sentiment_indicators->'arbitrage'->>'xexchband')::numeric + (x.market_sentiment_indicators->'arbitrage'->>'fundgap')::numeric * 2 + (x.market_sentiment_indicators->'arbitrage'->>'basisgap')::numeric AS value FROM public.analyticsindicators x"
+  },
+  {
+    "database": "crypto",
+    "id": 5,
+    "name": "Liquidity Ratio",
+    "rows": "One row per market stats record, with its linked market data snapshot.",
+    "key": "marketstatsmark",
+    "sql": "SELECT t.marketstatsmark, ((m.quote_depth_snapshot->'depth'->>'bidunits')::numeric + (m.quote_depth_snapshot->'depth'->>'askunits')::numeric) * (m.quote_depth_snapshot->'quotes'->>'midquote')::numeric / NULLIF(t.volday::numeric, 0) AS value FROM public.marketstats t JOIN public.marketdata m ON m.marketdatanode = t.mdlink"
+  },
+  {
+    "database": "crypto",
+    "id": 7,
+    "name": "Margin Utilization",
+    "rows": "One row per risk and margin record, with its order and the account balance of the order's owner.",
+    "key": "riskandmarginpivot",
+    "sql": "SELECT k.riskandmarginpivot, 100 * (k.risk_margin_profile->'margin_thresholds'->>'inithold')::numeric / NULLIF(b.margsum, 0) AS value FROM public.riskandmargin k JOIN public.orders o ON o.recordvault = k.ordervault JOIN public.accountbalances b ON b.usertag = o.userlink"
+  },
+  {
+    "database": "crypto",
+    "id": 8,
+    "name": "Order Fill Rate",
+    "rows": "One row per order execution record, with its order.",
+    "key": "orderexecmark",
+    "sql": "SELECT n.orderexecmark, 100 * (o.dealcount - n.remaincount) / NULLIF(o.dealcount, 0) AS value FROM public.orderexecutions n JOIN public.orders o ON o.recordvault = n.ordersmark"
+  },
+  {
+    "database": "crypto",
+    "id": 32,
+    "name": "Order Book Imbalance Ratio",
+    "rows": "One row per market data snapshot.",
+    "key": "marketdatanode",
+    "sql": "SELECT m.marketdatanode, ((m.quote_depth_snapshot->'depth'->>'biddepth')::numeric - (m.quote_depth_snapshot->'depth'->>'askdepth')::numeric) / NULLIF((m.quote_depth_snapshot->'depth'->>'biddepth')::numeric + (m.quote_depth_snapshot->'depth'->>'askdepth')::numeric, 0) AS value FROM public.marketdata m"
+  },
+  {
+    "database": "crypto",
+    "id": 33,
+    "name": "Effective Leverage",
+    "rows": "One row per risk and margin record, with its order and the account balance of the order's owner.",
+    "key": "riskandmarginpivot",
+    "sql": "SELECT k.riskandmarginpivot, (k.risk_margin_profile->'position'->>'posmagn')::numeric * (k.risk_margin_profile->'position'->>'possum')::numeric / NULLIF(b.walletsum, 0) AS value FROM public.riskandmargin k JOIN public.orders o ON o.recordvault = k.ordervault JOIN public.accountbalances b ON b.usertag = o.userlink"
+  },
+  {
+    "database": "crypto",
+    "id": 37,
+    "name": "Volatility-Adjusted Spread",
+    "rows": "One row per market stats record, with its linked market data snapshot.",
+    "key": "marketstatsmark",
+    "sql": "SELECT t.marketstatsmark, 100 * ((m.quote_depth_snapshot->'quotes'->>'askquote')::numeric - (m.quote_depth_snapshot->'quotes'->>'bidquote')::numeric) / NULLIF((m.quote_depth_snapshot->'quotes'->>'midquote')::numeric, 0) / NULLIF(t.volmeter * 0.1, 0) AS value FROM public.marketstats t JOIN public.marketdata m ON m.marketdatanode = t.mdlink"
+  },
+  {
+    "database": "crypto",
+    "id": 39,
+    "name": "Technical Signal Strength",
+    "rows": "One row per analytics record.",
+    "key": "analyticsindicatorsnode",
+    "sql": "SELECT x.analyticsindicatorsnode, (ABS((x.market_sentiment_indicators->'oscillators'->>'rsi14spot')::numeric - 50) + ABS((x.market_sentiment_indicators->'oscillators'->>'macdtrail')::numeric) + (x.market_sentiment_indicators->'oscillators'->>'bbandspan')::numeric * 0.01) / 3 * CASE x.market_sentiment_indicators->'momentum'->>'techmeter' WHEN 'Buy' THEN 1 WHEN 'Sell' THEN -1 ELSE 0 END AS value FROM public.analyticsindicators x"
+  },
+  {
+    "database": "solar",
+    "id": 3,
+    "name": "Energy Production Efficiency (EPE)",
+    "rows": "One row per performance reading, with its panel and the environment record of the panel's plant.",
+    "key": "perfregistry",
+    "sql": "SELECT f.perfregistry, 100 * f.measpoww / NULLIF(p.powratew, 0) * (1 - v.soillosspct / 100) * (1 - (f.efficiency_profile->'degradation'->>'cumdegpct')::numeric / 100) AS value FROM public.performance f JOIN public.panel p ON p.panemark = f.solmodref JOIN public.environment v ON v.arearegistry = p.hubregistry"
+  },
+  {
+    "database": "solar",
+    "id": 6,
+    "name": "Soiling Impact Factor (SIF)",
+    "rows": "One row per environment record.",
+    "key": "envregistry",
+    "sql": "SELECT v.envregistry, v.soillosspct / NULLIF(v.dustdengm2, 0) AS value FROM public.environment v"
+  },
+  {
+    "database": "solar",
+    "id": 30,
+    "name": "Temperature Adjusted Performance Ratio (TAPR)",
+    "rows": "One row per performance reading, with its panel and the environment record of the panel's plant.",
+    "key": "perfregistry",
+    "sql": "SELECT f.perfregistry, 100 * f.measpoww / NULLIF(p.powratew, 0) + p.powratew * p.tempcoef * (v.celltempc - 25) / NULLIF(p.powratew, 0) AS value FROM public.performance f JOIN public.panel p ON p.panemark = f.solmodref JOIN public.environment v ON v.arearegistry = p.hubregistry"
+  },
+  {
+    "database": "solar",
+    "id": 31,
+    "name": "Total System Loss (TSL)",
+    "rows": "One row per performance reading, with its panel and the environment record of the panel's plant and the inverter of that plant.",
+    "key": "perfregistry",
+    "sql": "SELECT f.perfregistry, p.powratew * (f.efficiency_profile->'degradation'->>'cumdegpct')::numeric / 100 + f.measpoww * v.soillosspct / 100 + f.measpoww * (1 - (i.power_metrics->>'inverteffpct')::numeric / 100) AS value FROM public.performance f JOIN public.panel p ON p.panemark = f.solmodref JOIN public.environment v ON v.arearegistry = p.hubregistry JOIN public.inverter i ON i.siteref = p.hubregistry"
+  },
+  {
+    "database": "solar",
+    "id": 32,
+    "name": "Maintenance Return on Investment (MROI)",
+    "rows": "One row per maintenance record, with its plant.",
+    "key": "maintregistry",
+    "sql": "SELECT g.maintregistry, (g.revlossusd / NULLIF(t.gencapmw, 0)) / NULLIF((g.maintcostusd + g.cleancostusd + g.replacecostusd) / NULLIF(t.gencapmw, 0), 0) AS value FROM public.maintenance g JOIN public.plant t ON t.growregistry = g.powerref"
+  },
+  {
+    "database": "solar",
+    "id": 35,
+    "name": "Weather Corrected Efficiency (WCE)",
+    "rows": "One row per performance reading, with its panel and the environment record of the panel's plant.",
+    "key": "perfregistry",
+    "sql": "SELECT f.perfregistry, (f.efficiency_profile->'current_efficiency'->>'curreffpct')::numeric * (1 + p.tempcoef * (25 - v.celltempc) / 100) * (1000 / NULLIF((v.irradiance_conditions->'irradiance_types'->>3)::numeric, 0)) AS value FROM public.performance f JOIN public.panel p ON p.panemark = f.solmodref JOIN public.environment v ON v.arearegistry = p.hubregistry"
+  },
+  {
+    "database": "solar",
+    "id": 36,
+    "name": "Expected Energy Yield (EEY)",
+    "rows": "One row per performance reading, with its panel and the environment record of the panel's plant.",
+    "key": "perfregistry",
+    "sql": "SELECT f.perfregistry, p.powratew * (100 * f.measpoww / NULLIF(p.powratew, 0) * (1 - v.soillosspct / 100) * (1 - (f.efficiency_profile->'degradation'->>'cumdegpct')::numeric / 100)) * (v.soillosspct / NULLIF(v.dustdengm2, 0)) * (v.irradiance_conditions->'irradiance_types'->>3)::numeric / 1000 AS value FROM public.performance f JOIN public.panel p ON p.panemark = f.solmodref JOIN public.environment v ON v.arearegistry = p.hubregistry"
+  },
+  {
+    "database": "solar",
+    "id": 37,
+    "name": "Grid Integration Quality (GIQ)",
+    "rows": "One row per inverter record.",
+    "key": "invertregistry",
+    "sql": "SELECT i.invertregistry, i.pwrqualidx * (1 - (i.power_metrics->>'harmdistpct')::numeric / 100) * (i.power_metrics->>'invertpowfac')::numeric AS value FROM public.inverter i"
+  },
+  {
+    "database": "museum",
+    "id": 3,
+    "name": "Artifact Vulnerability Score (AVS)",
+    "rows": "One row per artifact rating, with its artifact and that artifact's sensitivity record.",
+    "key": "ratingrecordregistry",
+    "note": "ERF averages the four sensitivities that Sensitivity Weight Values lists: environment, light, temperature and humidity.",
+    "sql": "SELECT r.ratingrecordregistry, ((r.histsignrating::numeric + r.researchvalrating + r.cultscore) * (10 - CASE a.conservestatus::text WHEN 'Excellent' THEN 1 WHEN 'Good' THEN 3 WHEN 'Fair' THEN 5 WHEN 'Poor' THEN 7 WHEN 'Critical' THEN 10 END) / 30) * (((CASE trim(s.envsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.tempsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.humiditysensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END))::numeric / 4) AS value FROM public.artifactratings r JOIN public.artifactscore a ON a.artregistry = r.artref JOIN public.sensitivitydata s ON s.artref = r.artref"
+  },
+  {
+    "database": "museum",
+    "id": 6,
+    "name": "Artifact Exhibition Compatibility (AEC)",
+    "rows": "One row per usage record, with its artifact, that artifact's sensitivity record, its showcase and that showcase's environmental reading.",
+    "key": "usagerecordregistry",
+    "note": "ERF averages the four sensitivities that Sensitivity Weight Values lists: environment, light, temperature and humidity.",
+    "sql": "SELECT u.usagerecordregistry, 10 - ABS(((CASE trim(s.envsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.tempsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.humiditysensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END))::numeric / 4 - (10 - (e.tempvar24h::numeric + e.humvar24h::numeric / 5 + c.leakrate::numeric) / 3)) AS value FROM public.usagerecords u JOIN public.artifactscore a ON a.artregistry = u.artrefused JOIN public.sensitivitydata s ON s.artref = u.artrefused JOIN public.showcases c ON c.showcasereg = u.showcaserefused JOIN public.environmentalreadingscore e ON e.showcaseref = c.showcasereg"
+  },
+  {
+    "database": "museum",
+    "id": 7,
+    "name": "Material Deterioration Rate (MDR)",
+    "rows": "One row per usage record, with its artifact, that artifact's sensitivity record, its showcase and that showcase's environmental reading.",
+    "key": "usagerecordregistry",
+    "note": "ERF averages the four sensitivities that Sensitivity Weight Values lists: environment, light, temperature and humidity.",
+    "sql": "SELECT u.usagerecordregistry, a.artageyears::numeric * (((CASE trim(s.envsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.tempsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.humiditysensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END))::numeric / 4) * (e.relhumidity - 50)::numeric ^ 2 * e.tempc / 100000 AS value FROM public.usagerecords u JOIN public.artifactscore a ON a.artregistry = u.artrefused JOIN public.sensitivitydata s ON s.artref = u.artrefused JOIN public.showcases c ON c.showcasereg = u.showcaserefused JOIN public.environmentalreadingscore e ON e.showcaseref = c.showcasereg"
+  },
+  {
+    "database": "museum",
+    "id": 8,
+    "name": "Light Exposure Risk (LER)",
+    "rows": "One row per usage record, with its artifact, that artifact's sensitivity record, its showcase and that showcase's environmental reading, plus the light reading taken with that environmental reading.",
+    "key": "usagerecordregistry",
+    "sql": "SELECT u.usagerecordregistry, l.lightlux::numeric * (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) * l.visibleexplxh / 1000 AS value FROM public.usagerecords u JOIN public.artifactscore a ON a.artregistry = u.artrefused JOIN public.sensitivitydata s ON s.artref = u.artrefused JOIN public.showcases c ON c.showcasereg = u.showcaserefused JOIN public.environmentalreadingscore e ON e.showcaseref = c.showcasereg JOIN public.lightandradiationreadings l ON l.envreadref = e.envreadregistry"
+  },
+  {
+    "database": "museum",
+    "id": 31,
+    "name": "Total Environmental Threat Level (TETL)",
+    "rows": "One row per usage record, with its artifact, that artifact's sensitivity record, its showcase and that showcase's environmental reading, plus the light reading taken with that environmental reading.",
+    "key": "usagerecordregistry",
+    "note": "ERF averages the four sensitivities that Sensitivity Weight Values lists: environment, light, temperature and humidity.",
+    "sql": "SELECT u.usagerecordregistry, ((CASE trim(s.envsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.tempsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.humiditysensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END))::numeric / 4 + l.lightlux::numeric * (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) * l.visibleexplxh / 1000 + 2 * a.artageyears::numeric * (((CASE trim(s.envsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.tempsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.humiditysensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END))::numeric / 4) * (e.relhumidity - 50)::numeric ^ 2 * e.tempc / 100000 AS value FROM public.usagerecords u JOIN public.artifactscore a ON a.artregistry = u.artrefused JOIN public.sensitivitydata s ON s.artref = u.artrefused JOIN public.showcases c ON c.showcasereg = u.showcaserefused JOIN public.environmentalreadingscore e ON e.showcaseref = c.showcasereg JOIN public.lightandradiationreadings l ON l.envreadref = e.envreadregistry"
+  },
+  {
+    "database": "museum",
+    "id": 32,
+    "name": "Showcase Protection Adequacy (SPA)",
+    "rows": "One row per usage record, with its artifact, that artifact's sensitivity record, its showcase and that showcase's environmental reading.",
+    "key": "usagerecordregistry",
+    "note": "ERF averages the four sensitivities that Sensitivity Weight Values lists: environment, light, temperature and humidity.",
+    "sql": "SELECT u.usagerecordregistry, (10 - (e.tempvar24h::numeric + e.humvar24h::numeric / 5 + c.leakrate::numeric) / 3) - (((CASE trim(s.envsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.tempsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.humiditysensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END))::numeric / 4) * 0.5 AS value FROM public.usagerecords u JOIN public.artifactscore a ON a.artregistry = u.artrefused JOIN public.sensitivitydata s ON s.artref = u.artrefused JOIN public.showcases c ON c.showcasereg = u.showcaserefused JOIN public.environmentalreadingscore e ON e.showcaseref = c.showcasereg"
+  },
+  {
+    "database": "museum",
+    "id": 34,
+    "name": "Visitor Capacity Safety Factor (VCSF)",
+    "rows": "One row per artifact rating, with its artifact, that artifact's sensitivity record and the exhibition hall whose record ID is the artifact's ID.",
+    "key": "ratingrecordregistry",
+    "note": "ERF averages the four sensitivities that Sensitivity Weight Values lists: environment, light, temperature and humidity.",
+    "sql": "SELECT r.ratingrecordregistry, (h.visitorcountdaily::numeric * CASE h.visitorflowrate::text WHEN 'Low' THEN 1 WHEN 'Medium' THEN 3 WHEN 'High' THEN 5 END * h.visitordwellmin / 1000) / NULLIF(((r.histsignrating::numeric + r.researchvalrating + r.cultscore) * (10 - CASE a.conservestatus::text WHEN 'Excellent' THEN 1 WHEN 'Good' THEN 3 WHEN 'Fair' THEN 5 WHEN 'Poor' THEN 7 WHEN 'Critical' THEN 10 END) / 30) * (((CASE trim(s.envsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.lightsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.tempsensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END) + (CASE trim(s.humiditysensitivity) WHEN 'Low' THEN 1 WHEN 'Medium' THEN 5 WHEN 'High' THEN 10 END))::numeric / 4) * 0.1, 0) AS value FROM public.artifactratings r JOIN public.artifactscore a ON a.artregistry = r.artref JOIN public.sensitivitydata s ON s.artref = r.artref JOIN public.exhibitionhalls h ON h.hallrecord = r.artref"
+  },
+  {
+    "database": "museum",
+    "id": 40,
+    "name": "Security Risk Exposure (SRE)",
+    "rows": "One row per artifact security record, with the exhibition hall whose record ID is the artifact's ID.",
+    "key": "secrecordregistry",
+    "sql": "SELECT y.secrecordregistry, y.insvalueusd / 100000 * (10 - h.visitorcountdaily::numeric * CASE h.visitorflowrate::text WHEN 'Low' THEN 1 WHEN 'Medium' THEN 3 WHEN 'High' THEN 5 END * h.visitordwellmin / 1000) / 10 AS value FROM public.artifactsecurityaccess y JOIN public.exhibitionhalls h ON h.hallrecord = y.artref"
+  }
+]
