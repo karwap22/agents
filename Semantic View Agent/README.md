@@ -4,6 +4,8 @@ An experimental PostgreSQL semantic-context generator for a separate text-to-SQL
 
 **The strongest result so far came from executable metric definitions.** On 12 newly written Crypto and Solar questions about four known metrics, the current catalog scored **3/12**, the same catalog plus reviewed metric descriptions scored **3/12**, and routing to executable relations built from those definitions scored **7/12**. The agent independently recreated two of the four reviewed relations on the benchmark data. The pilot covered explicitly named metrics on two databases. Automated, general-purpose semantic modeling remains open.
 
+**The broadest result came from supplying business definitions at all.** On 194 questions across 18 databases, one model answered **2** correctly without definitions, **64** with all of them and **64** with a short selected brief. See experiment 13.
+
 ## Project evolution
 
 1. **Database assistant.** The original CLI used numbered choices. It evolved toward natural-language requests with tools for listing PostgreSQL schemas and tables, describing tables, and running guarded read-only SQL. Traces made model activity, tool calls, and database queries easier to investigate. An early connection mismatch came from the terminal and agent using different PostgreSQL users.
@@ -194,6 +196,29 @@ The downstream comparison reused the same initial question SQL over reviewed and
 
 This run did not improve automatic metric quality. The earlier Solar drafting run matched both reviewed metrics, whereas this run admitted neither, showing variation across calls and input changes. The two new Museum metrics established a third-domain test and exposed integer division and incomplete row retention as concrete semantic validation requirements. The drafts remain in their separate reports; the reviewed registry continues to hold reviewed definitions. Current-data result matching also leaves zero-denominator, missing-value, and schema-change behavior on other data to be tested. Reports are under `/private/tmp/semantic-drafts.GS8BSaKF`.
 
+### 13. Business definitions in one call, on all 18 databases
+
+The earlier experiments mostly gave both arms the definitions the benchmark selected for each task. This one tested the definitions themselves. The model got the clear public question, schema and column meanings, with no business definitions, all of the database's definitions, or the short brief from `knowledge_brief.py`. The brief picks definitions by keyword match, adds the ones they rely on, and lists the rest by name. The model was `nvidia/nemotron-3.5-lightning-30b-a3b` with thinking on and a 20,000-token limit. Each task had one call per arm and no repair. One task was left out because its reference query fails to run, which leaves 194.
+
+| Arm | Correct | Ran, wrong result | Didn't run | Tokens |
+|---|---:|---:|---:|---:|
+| No definitions | 2 (1%) | 154 | 38 | 3.43M |
+| All definitions | 64 (33%) | 80 | 50 | 4.31M |
+| Short brief | 64 (33%) | 78 | 52 | 3.73M |
+
+| Comparison | Tasks gained | Tasks lost | Sign test |
+|---|---:|---:|---:|
+| None to all | 62 | 0 | p < 0.001 |
+| None to brief | 62 | 0 | p < 0.001 |
+| All to brief | 15 | 15 | p = 1.0 |
+
+- **Definitions made the difference.** BIRD-Interact writes its questions around these definitions, so the size of the gain applies to questions that depend on business terms, not to SQL questions in general. With only 2 tasks correct at the start, this test also had almost no room to show definitions causing harm.
+- **The brief matched the full list and didn't beat it.** It showed about 18 of 60 definitions per task and used 13% fewer tokens in total. The 17-task trial had suggested a lead for the brief, 7 to 5, which disappeared in the full run. The 95% interval for the difference is roughly 6 points either way, so a small effect remains possible.
+- **The 15 gains and 15 losses look like run-to-run variation.** The brief contained every definition the benchmark labels as needed in all 30 of those tasks. Among 25 repeated prompts whose trial answer wasn't cut off, 7 changed between correct and incorrect.
+- **Selection is not the main limit now.** The brief missed a labelled definition in 8 of 194 tasks, and neither arm solved any of those 8. Another 107 tasks failed in both arms with every labelled definition present. Most wrong answers ran and returned the wrong values. Common errors were unknown columns, syntax errors and rounding a floating-point value without a cast.
+
+The nine databases not used to choose the undefined-terms rule gave a similar result: 1, 29 and 31 correct of 96. None of the Mental database's 11 tasks was solved in any arm. This is one model with one attempt per prompt, and the coverage and variation checks were made after seeing the scores.
+
 ## Blockers and resolutions
 
 | Blocker or risk | Resolution and what it taught us |
@@ -238,6 +263,7 @@ These studies use different models, tasks, and accuracy definitions. Their repor
 | Three-arm SQL evaluation, join hints, and recency pilots | [evaluate_crypto.py](evaluate_crypto.py), [recency_cases.json](recency_cases.json), [recency_check.py](recency_check.py) |
 | Reviewed metrics, held-out cases, and automatic drafting | [metric_catalog.json](metric_catalog.json), [metric_cases.json](metric_cases.json), [evaluate_metrics.py](evaluate_metrics.py), [evaluate_metric_builder.py](evaluate_metric_builder.py) |
 | Structured plan compiler and paired evaluation | [metric_query_plan.py](metric_query_plan.py), [evaluate_metric_plans.py](evaluate_metric_plans.py), [metric_plan_cases.json](metric_plan_cases.json) |
+| One-call test of definitions and gap detection | [evaluate_knowledge.py](evaluate_knowledge.py), [knowledge_brief.py](knowledge_brief.py), [knowledge_gaps.py](knowledge_gaps.py) |
 | Targeted SQL requirements and checks | [metric_sql_checks.py](metric_sql_checks.py), [test_metric_sql_checks.py](test_metric_sql_checks.py) |
 
 From `Semantic View Agent`, use the existing project virtual environment. Keep connection strings and model keys in the existing local configuration or shell. The evaluator reads `EVAL_DATABASE_URL`; the metadata generator reads `DATABASE_URL`. Live model calls use `LLM_API_KEY` or `API`, and support `LLM_BASE_URL` and `LLM_MODEL`. The reported live benchmark runs used `nvidia/nemotron-3.5-lightning-30b-a3b`. No extra `.env` is required.
@@ -273,10 +299,33 @@ The recency checker and metric relation attachment use optional `sqlglot==28.10.
 
 The run reports were written to temporary local directories under `/private/tmp`: `semantic-sql-eval.oR2525hR`, `semantic-retrieval.aVlmP3Sy`, `semantic-join-eval.Gd9dgDV8`, `semantic-recency-eval.0sptdGYZ`, `semantic-latest-check.6p9bfSeV`, `semantic-metrics-eval.5i0b9qmA`, and `semantic-plan-eval.rGMxevgB`. These directories may expire. They contain generated SQL and diagnostics. They are not distributed with this README.
 
+### One-call knowledge test
+
+`evaluate_knowledge.py` asks what business definitions do to the model's answer, with one model call per question instead of a full agent conversation. It covers all 18 databases. Experiment 13 has the `sql` results. The `ask` test has not been run.
+
+| Test | Question given | Arms | Scored by |
+|---|---|---|---|
+| `sql` | The clear public question, 195 Query tasks | No definitions, all definitions, the short brief | Running the SQL and comparing results, as in the earlier experiments |
+| `ask` | The vague question, with the benchmark's hidden definitions removed, 187 tasks with a flagged term | The brief, the brief plus undefined terms | Whether it asks about a hidden definition by name, and how many questions are about wrongly flagged terms |
+
+```bash
+../venv/bin/python evaluate_knowledge.py preview --test sql --limit 20    # counts calls and tokens; no model call
+../venv/bin/python evaluate_knowledge.py run --test sql --limit 20 --output ../evaluation-data/runs/sql-lightning.jsonl
+../venv/bin/python evaluate_knowledge.py score ../evaluation-data/runs/sql-lightning.jsonl    # local; sql needs EVAL_DATABASE_URL
+../venv/bin/python evaluate_knowledge.py score --held-out <ask-answers>.jsonl    # only databases not used to choose the gap rule
+```
+
+- `run` calls the model set by `LLM_MODEL`, at most 30 times a minute. Add `--thinking` to let it reason first, `--workers` to keep more calls open at once, and raise `LLM_TIMEOUT_SECONDS` (30 by default) for slow models. Create the output folder first.
+- Each answer is saved as it arrives. The same command continues an interrupted run, and a larger `--limit` adds to a smaller run. Use one file per model and setting.
+- Prompts hold the question, schema with its sample rows, column meanings and definitions. Reference SQL, ambiguity labels and definition ids stay local. Never commit the answers.
+- `score` takes the answers' databases from `EVAL_DATABASE_URL`'s server, so any database name in that URL works.
+
+Checked locally on 2026-12-25: 194 of the 195 reference queries score as correct when used as answers, and the other one fails to run in PostgreSQL, so its task is left out. This is not an official BIRD-Interact score, and it doesn't measure exploring, budget or follow-ups. The `ask` test matches definitions by name or acronym, so it misses questions that only paraphrase them.
+
 ## What to keep and what to test next
 
 - **Keep the documented catalog and typed JSONB paths.** They improve grounding and are useful on their own. Distinguish a documented field, a property observed in profiling, and an inferred business convention.
 - **Keep the four reviewed executable definitions as a pilot registry.** The agent can draft more definitions from public documentation and aggregate profiles. Validate interface, grain, join cardinality, missing or zero denominators, and calculations locally before admitting any draft to the registry. Two out of four drafts matched in this pilot.
 - **Keep free-form SQL over a verified relation as the current benchmark baseline.** The structured plan experiment scored 4/8 on fresh questions against 7/8 for free-form SQL. Targeted model-extracted requirement checks produced no fresh-set gains and regressed on the development set. The executable metric definitions remain the strongest demonstrated improvement; validating automatic metric drafts and testing broader coverage are the next priorities.
 - **Measure coverage and correctness separately.** The final metric test used questions that named the four supported metrics, with two unrelated controls. Test paraphrases, metric combinations, unknown metrics, and a fresh database before drawing broader conclusions. Track result correctness, routing, compilation failures, and cases where an ambiguity should be surfaced. Hold the model and retry budget fixed when comparing changes.
-- **Evaluate glossary retrieval separately.** Most controlled BIRD runs supplied task-selected definitions to both arms. Searching the full public knowledge base for the right formula remains a separate experiment. A knowledge graph was considered. The current evidence supports improving the actual metric definitions and how they are applied before investing in a graph.
+- **Use the short brief for definitions, and work on how they are applied.** Keyword selection matched the full list with fewer tokens in experiment 13. Most remaining failures had every labelled definition available, so better selection has little left to add on these questions. Vague questions with hidden definitions are still untested. A knowledge graph was considered. The current evidence supports improving the actual metric definitions and how they are applied before investing in a graph.
