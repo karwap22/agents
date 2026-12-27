@@ -240,6 +240,26 @@ The pass mark, set before the run, was at least 15 formulas kept and at least 80
 
 With 22 kept formulas, the plausible range for the share correct is wide, roughly 78% to 99%. This doesn't test whether the agent can choose the right row level itself, or whether the formulas improve answers to questions. The comparison with taking the first usable draft was made after seeing the scores.
 
+### 15. Do working formulas beat written definitions?
+
+Experiment 13 gave the model definitions as text. This one gave it the same short brief plus formulas the agent had already built as SQL, which it could query by name like tables. The agent drafted each formula a question names and the ones those build on, simple ones first. It chose the row level itself, and had up to three tries to return one value per unique key. The test used eight databases that experiment 14 did not, with 77 questions and 107 formulas. The brief-only answers came from experiment 13. In both setups, SQL that failed got one retry, counted separately.
+
+The rule set before the run was to test the other seven databases only if the formulas gained at least three more questions than they lost.
+
+| 77 questions | Brief only | Brief and formulas |
+|---|---:|---:|
+| Correct | 23 | 18 |
+| SQL failed to run | 21 | 11 |
+| Correct after one retry | 26 | 19 |
+
+- **The formulas failed the rule.** They gained 7 questions and lost 12 (p = 0.36), so the second half was not run. The difference could be chance, but there is no sign of an improvement.
+- **Questions that used a formula did worse.** The model used one in 49 questions. It got 8 of those right, against 14 with the brief alone: 2 gained and 8 lost. The other 5 gains and 4 losses came from answers that used no formula, which shows how much answers vary when only the prompt changes.
+- **Most formulas were right, but wrong ones failed silently.** 98 of 107 passed the checks. In a random sample of 20 checked by hand, 19 looked right. Two wrong ones each cost a question: Vendor Relationship Strength divided whole numbers, and Risk-Adjusted Win Rate read a JSON field from the wrong place and ignored the leverage. Both returned one plausible value per key. Whole-number division changed the values of 6 of the 98.
+- **A correct formula can distract from the rest of the question.** In two losses the model used a formula but dropped a filter or a grouping that it had applied with the brief alone.
+- **Two losses came from the test itself.** It converts formula values to `numeric` so that they can be rounded, and that changed the last digits. Without the conversion the formulas gained 8 and lost 10. Comparing to nine digits gave 7 and 10. Neither passes the rule. In two more losses, the results differed only in the order of ties, or in showing 0 instead of an empty value in two rows.
+
+One formula, Behavioral Anomaly Score, was skipped partway through because its request kept timing out and blocked the rest. That was decided before any question was asked, and it counts as not built. One question uses it. Three questions had no working formula, so their brief-only answer counts for both setups. The run saved 265 answers and used 5.2 million tokens, 3.2 million of them on drafting formulas. The reasons for losses and the other ways of comparing were worked out after seeing the scores.
+
 ## Blockers and resolutions
 
 | Blocker or risk | Resolution and what it taught us |
@@ -286,6 +306,7 @@ These studies use different models, tasks, and accuracy definitions. Their repor
 | Structured plan compiler and paired evaluation | [metric_query_plan.py](metric_query_plan.py), [evaluate_metric_plans.py](evaluate_metric_plans.py), [metric_plan_cases.json](metric_plan_cases.json) |
 | One-call test of definitions and gap detection | [evaluate_knowledge.py](evaluate_knowledge.py), [knowledge_brief.py](knowledge_brief.py), [knowledge_gaps.py](knowledge_gaps.py) |
 | Agreement between formula drafts | [evaluate_metric_agreement.py](evaluate_metric_agreement.py), [metric_agreement_cases.json](metric_agreement_cases.json) |
+| Formulas the agent builds, used like tables | [evaluate_formula_layer.py](evaluate_formula_layer.py) |
 | Targeted SQL requirements and checks | [metric_sql_checks.py](metric_sql_checks.py), [test_metric_sql_checks.py](test_metric_sql_checks.py) |
 
 From `Semantic View Agent`, use the existing project virtual environment. Keep connection strings and model keys in the existing local configuration or shell. The evaluator reads `EVAL_DATABASE_URL`; the metadata generator reads `DATABASE_URL`. Live model calls use `LLM_API_KEY` or `API`, and support `LLM_BASE_URL` and `LLM_MODEL`. The reported live benchmark runs used `nvidia/nemotron-3.5-lightning-30b-a3b`. No extra `.env` is required.
@@ -354,10 +375,20 @@ Checked locally on 2026-12-25: 194 of the 195 reference queries score as correct
 
 `run` resumes and paces calls like the one-call test. Answer keys stay local and are never part of a prompt. Never commit the drafts.
 
+### Formula layer test
+
+```bash
+../venv/bin/python evaluate_formula_layer.py preview --half 1    # counts formulas and questions; no model call
+../venv/bin/python evaluate_formula_layer.py run --half 1 --brief <sql-answers>.jsonl --output <new-file>.jsonl --max-calls 290    # calls the model
+../venv/bin/python evaluate_formula_layer.py score --half 1 --brief <sql-answers>.jsonl <file>.jsonl    # local
+```
+
+All but `preview` need `EVAL_DATABASE_URL`, and `--brief` takes the answers of the one-call `sql` test. `--max-calls` limits saved answers; requests that time out are not counted. Experiment 15 used `--skip "fake: 39"` for both `run` and `score`. Never commit the answers.
+
 ## What to keep and what to test next
 
 - **Keep the documented catalog and typed JSONB paths.** They improve grounding and are useful on their own. Distinguish a documented field, a property observed in profiling, and an inferred business convention.
-- **Keep the four reviewed executable definitions as a pilot registry.** The agent can draft more definitions from public documentation and aggregate profiles. Validate interface, grain, join cardinality, missing or zero denominators, and calculations locally before admitting any draft to the registry. Two out of four drafts matched in this pilot. In experiment 14, 63 of 68 usable drafts were correct when the prompt gave the row level. Retry drafts that don't run, and build nested formulas from ones that have already been checked.
+- **Keep the four reviewed executable definitions as a pilot registry.** The agent can draft more definitions from public documentation and aggregate profiles. Validate interface, grain, join cardinality, missing or zero denominators, and calculations locally before admitting any draft to the registry. Two out of four drafts matched in this pilot. In experiment 14, 63 of 68 usable drafts were correct when the prompt gave the row level. In experiment 15, drafts checked only for shape did not improve answers, so check the values too.
 - **Keep free-form SQL over a verified relation as the current benchmark baseline.** The structured plan experiment scored 4/8 on fresh questions against 7/8 for free-form SQL. Targeted model-extracted requirement checks produced no fresh-set gains and regressed on the development set. The executable metric definitions remain the strongest demonstrated improvement; validating automatic metric drafts and testing broader coverage are the next priorities.
 - **Measure coverage and correctness separately.** The final metric test used questions that named the four supported metrics, with two unrelated controls. Test paraphrases, metric combinations, unknown metrics, and a fresh database before drawing broader conclusions. Track result correctness, routing, compilation failures, and cases where an ambiguity should be surfaced. Hold the model and retry budget fixed when comparing changes.
-- **Use the short brief for definitions, and work on how they are applied.** Keyword selection matched the full list with fewer tokens in experiment 13. Most remaining failures had every labelled definition available, so better selection has little left to add on these questions. Vague questions with hidden definitions are still untested. A knowledge graph was considered. The current evidence supports improving the actual metric definitions and how they are applied before investing in a graph.
+- **Use the short brief for definitions, and work on how they are applied.** Keyword selection matched the full list with fewer tokens in experiment 13. Most remaining failures had every labelled definition available, so better selection has little left to add on these questions. Replacing the text with formulas the agent built itself did not help in experiment 15. Vague questions with hidden definitions are still untested. A knowledge graph was considered. The current evidence supports improving the actual metric definitions and how they are applied before investing in a graph.
